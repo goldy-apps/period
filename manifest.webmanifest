@@ -1,1 +1,19 @@
-{"id": "./", "name": "Goldy Magic Period", "short_name": "金耀魔法生理期", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#fff7ea", "theme_color": "#fff7ea", "icons": [{"src": "app-icon.jpg", "sizes": "1536x1536", "type": "image/jpeg", "purpose": "any"}]}
+{
+  "id": "./",
+  "name": "Goldy Magic Period",
+  "short_name": "Goldy Period",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff7ea",
+  "theme_color": "#fff7ea",
+  "icons": [
+    {
+      "src": "app-icon.jpg",
+      "sizes": "1536x1536",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ],
+  "lang": "en"
+}

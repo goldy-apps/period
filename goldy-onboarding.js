@@ -1,0 +1,79 @@
+/* Goldy Apps: device-local language preference, real install prompt, non-modal help. */
+(() => {
+  'use strict';
+  const script = document.currentScript;
+  const app = script.dataset.app;
+  const short = script.dataset.name;
+  const key = script.dataset.languageKey || `goldy.${app}.interface-language`;
+  const seen = `goldy.${app}.install-guide-v2`;
+  const read = k => { try { return localStorage.getItem(k); } catch { return null; } };
+  const write = (k,v) => { try { localStorage.setItem(k,v); } catch {} };
+  const valid = v => ['en','zh'].includes(v);
+  const adapter = window.GoldyOnboardingAdapter || {};
+  let lang = valid(read(key)) ? read(key) : null;
+  let pending = null, installed = false, opened = false, choosing = false;
+  const standalone = () => installed || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+  const text = {
+    en:{install:'Add to Home Screen',guide:'Getting started',close:'Close',how:'In your current browser, tap its Share or menu button, then choose Add to Home Screen or Install. If that option is unavailable, open this address in a browser that supports installation.',ready:'Tap below to open the system installation confirmation.',retry:'Installation was not confirmed. You can try again from the browser menu.',share:'Share link',copied:'Link copied.',manual:'Copy this address:',choose:'Choose Your Language',change:'Language',unavailable:'Language change could not be saved. Please try again.'},
+    zh:{install:'添加到主屏幕',guide:'使用指引',close:'关闭',how:'点击当前浏览器自带的分享或菜单按钮，选择「添加到主屏幕」或「安装」。如果找不到此选项，再用支持安装的浏览器打开此网址。',ready:'点击下方按钮，打开系统安装确认窗口。',retry:'尚未确认安装，可从浏览器菜单重试。',share:'分享链接',copied:'链接已复制。',manual:'请复制此网址：',choose:'请选择您的语言',change:'语言',unavailable:'语言设置未能保存，请重试。'}
+  };
+  let host, panel, chooser, change, entry, title, help, native, close, status, share, shareStatus, chooseStatus;
+  const d = () => text[lang || 'en'];
+  const current = () => { const v=adapter.current?.(); return valid(v)?v:lang; };
+  const make = (tag, id, value) => { const e=document.createElement(tag); if(id)e.id=id; if(value)e.textContent=value; return e; };
+  const button = (id, value, handler) => { const b=make('button',id,value); b.type='button'; b.addEventListener('click',handler); return b; };
+  function redraw(){
+    if(!host)return;
+    const v=lang?current():null; if(valid(v))lang=v;
+    const t=d(); entry.textContent=t.install; change.textContent=t.change;
+    title.textContent=t.guide; close.setAttribute('aria-label',t.close); help.textContent=pending?t.ready:t.how;
+    native.textContent=t.install; native.hidden=!pending||standalone();
+    entry.hidden=standalone()||!lang; panel.hidden=!opened||standalone()||!lang;
+    if(share)share.textContent=t.share;
+    if(!choosing)change.hidden=!!adapter.hasLanguageButtons;
+    document.title=short;
+  }
+  function hide(){opened=false;write(seen,'1');redraw();}
+  function show(){if(!lang||standalone())return;opened=true;status.textContent='';redraw();}
+  async function install(){
+    if(standalone())return;
+    if(!pending){show();return;}
+    const e=pending;pending=null;
+    try{await e.prompt();const result=await e.userChoice;if(result?.outcome==='accepted'){hide();}else{show();status.textContent=d().retry;}}
+    catch{show();status.textContent=d().retry;}
+    redraw();
+  }
+  function choose(v){
+    try{if(adapter.set && adapter.set(v)===false){chooseStatus.textContent=text[v].unavailable;return;}}
+    catch{chooseStatus.textContent=text[v].unavailable;return;}
+    lang=v;write(key,v);adapter.afterSet?.(v);choosing=false;if(chooser.open)chooser.close();
+    redraw();if(!read(seen)&&!standalone())show();
+  }
+  function openChooser(){if(chooser.open)return;choosing=true;chooseStatus.textContent='';chooser.showModal();}
+  async function shareLink(){const url=new URL('./',location.href).href;try{if(navigator.share){await navigator.share({title:short,url});return;}await navigator.clipboard.writeText(url);shareStatus.textContent=d().copied;}catch(e){if(e.name!=='AbortError')shareStatus.textContent=d().manual+' '+url;}}
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pending=e;redraw();});
+  window.addEventListener('appinstalled',()=>{installed=true;pending=null;hide();});
+  const media=matchMedia('(display-mode: standalone)');media.addEventListener?.('change',redraw);
+  function mount(){
+    // Only existing explicit preferences are inherited. Never write any learning or financial records here.
+    const prior=adapter.existing?.();if(!lang&&valid(prior)){lang=prior;write(key,prior);}
+    host=make('section','goldy-onboarding');host.className='goldy-onboarding';
+    const bar=make('div','goldy-onboard-actions');
+    entry=button('goldy-install','',install);change=button('goldy-change-language','',openChooser);bar.append(entry,change);
+    if(script.dataset.share==='yes'){share=button('goldy-share','',shareLink);bar.append(share);shareStatus=make('p','goldy-share-status');shareStatus.setAttribute('role','status');}
+    panel=make('section','goldy-install-guide');panel.setAttribute('aria-labelledby','goldy-guide-title');panel.hidden=true;
+    title=make('h2','goldy-guide-title');close=button('goldy-guide-close','×',hide);help=make('p','goldy-guide-help');native=button('goldy-native-install','',install);status=make('p','goldy-install-status');status.setAttribute('role','status');panel.append(close,title,help,native,status);
+    host.append(bar,panel);if(shareStatus)host.append(shareStatus);
+    const anchor=document.querySelector('[data-goldy-onboard-anchor]');if(anchor)anchor.append(host);else{host.classList.add('goldy-onboarding-floating');document.body.append(host);}
+    chooser=make('dialog','goldy-language-choice');chooser.setAttribute('aria-labelledby','goldy-language-heading');
+    const heading=make('h2','goldy-language-heading','Choose Your Language'), subtitle=make('p',null,'请选择您的语言');
+    chooseStatus=make('p','goldy-language-status');chooseStatus.setAttribute('role','status');
+    chooser.append(heading,subtitle,button('goldy-choose-en','English',()=>choose('en')),button('goldy-choose-zh','简体中文',()=>choose('zh')),chooseStatus);document.body.append(chooser);
+    chooser.addEventListener('cancel',e=>{if(!lang)e.preventDefault();});chooser.addEventListener('close',()=>{choosing=false;redraw();});
+    if(lang&&adapter.restore)adapter.restore(lang);
+    redraw();if(!lang)openChooser();else if(!read(seen)&&!standalone())show();
+    window.addEventListener('goldy:languagechange',redraw);window.addEventListener('pageshow',redraw);
+    window.GoldyOnboarding={refresh:redraw,openGuide:show,chooseLanguage:openChooser,setLanguage:choose};
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+})();
