@@ -1,5 +1,5 @@
 /* period: approved brand palette; only color, no business or layout changes. */
-:root{--ga-ink:#934C6C;--ga-edge:#E6B7CC;--ga-soft:#FFF4F6;--ga-light:#FCE8EF;--ga-mid:#E8A4C0;--ga-deep:#D98BAE;--ga-gradient:linear-gradient(135deg,var(--ga-light) 0%,var(--ga-mid) 40%,#fff 62%,var(--ga-light) 82%,var(--ga-mid) 100%);--ga-selected:linear-gradient(135deg,var(--ga-light),var(--ga-mid),var(--ga-light));--ga-action:linear-gradient(135deg,var(--ga-light),var(--ga-mid));}
+:root{--ga-ink:#934C6C;--ga-edge:#DBA7BD;--ga-soft:#FFF4F6;--ga-light:#FCE8EF;--ga-mid:#E8A4C0;--ga-deep:#D98BAE;--ga-gradient:linear-gradient(135deg,var(--ga-light) 0%,var(--ga-mid) 40%,#fff 62%,var(--ga-light) 82%,var(--ga-mid) 100%);--ga-selected:linear-gradient(135deg,var(--ga-light),var(--ga-mid),var(--ga-light));--ga-action:linear-gradient(135deg,var(--ga-light),var(--ga-mid));}
 
 :root{--accent:var(--ga-ink);--gold:var(--ga-deep);--line:var(--ga-edge);background:var(--ga-soft)}
 body,#app{background:var(--ga-soft)}
@@ -18,3 +18,21 @@ body[data-goldy-header-theme="period"]{--gh-ink:var(--ga-ink);--gh-border:var(--
 .day.selected{outline-color:var(--ga-ink)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline-color:var(--ga-ink)}
 /* Recorded, estimated, fertile-window, abnormal, error and delete colors are unchanged. */
+
+/* Approved full-app pearl-glass theme. Static micro-glints; no animations or overlay of controls. */
+:root{--ga-pearl:#FFFDFE;--ga-metal:#D88CAB;--ga-champagne:#FCE9E4;--ga-shine:radial-gradient(circle at 7% 17%,#fff 0 1px,transparent 2px),radial-gradient(circle at 92% 16%,#fff 0 1.5px,transparent 3px),radial-gradient(circle at 83% 78%,#fff 0 1px,transparent 2.5px),radial-gradient(circle at 25% 85%,#fff9 0 1px,transparent 2px),radial-gradient(ellipse at 65% 0%,#fffc 0%,transparent 49%);--ga-metal-flow:linear-gradient(130deg,#D88CAB 0%,#F4C6D8 20%,#FFFDFE 40%,#E9A4C1 57%,#FCE9E4 79%,#D58BAD 100%);--ga-gradient:var(--ga-shine),var(--ga-metal-flow);--ga-selected:radial-gradient(ellipse at 82% 9%,#fffffff5 0%,transparent 38%),radial-gradient(circle at 12% 18%,#fff 0 1px,transparent 2px),linear-gradient(135deg,#F4C6D8,#FFFDFE 32%,#E9A4C1 62%,#FCE9E4 86%,#D58BAD);--ga-action:var(--ga-selected);--ga-white:linear-gradient(145deg,#fff 0%,#FFFDFE 60%,var(--ga-soft) 100%);--ga-card:radial-gradient(ellipse at 94% 0%,#fff 0%,transparent 40%),linear-gradient(140deg,#fff 0%,#FFFDFE 55%,var(--ga-soft) 100%);--ga-glass-shadow:inset 0 1px 1px #fffe,inset 0 -1px 1px #fff8,0 1px 3px #0000000c;--ga-page:radial-gradient(ellipse at 12% 0%,#F4C6D855,transparent 42%),radial-gradient(ellipse at 90% 80%,#FCE9E477,transparent 45%),var(--ga-soft);}
+body{background:var(--ga-page)}
+/* Consistent all-page surfaces; semantic indicators and native system graphics remain unchanged. */
+.goldy-time .gt-modes .gt-now,.goldy-time .gt-modes button[aria-pressed=true],.gt-dialog .gt-confirm{background:var(--ga-selected);box-shadow:var(--ga-glass-shadow)}
+.gt-dialog{background:var(--ga-card);border-color:var(--ga-edge)}
+.gt-dialog .gt-wheel-item[aria-selected=true]{background:var(--ga-light)}
+#app{background:var(--ga-page)}
+body[data-goldy-header-theme="period"] #app header,#app header{background-image:var(--ga-gradient);box-shadow:var(--ga-glass-shadow)}
+#app .card{background:var(--ga-card);box-shadow:var(--ga-glass-shadow);border-color:var(--ga-edge)}
+#app .hero-card{background:var(--ga-card)}
+#app h2,#app h3{color:var(--ga-ink)}
+#app .primary,dialog .primary,#app .tab.active,#app .avatar,#app .badge-local{background:var(--ga-selected);box-shadow:var(--ga-glass-shadow)}
+#app .nav{background:var(--ga-white)}
+#app .fill:not(.out){background:var(--ga-selected)}
+/* Keep the confirmed white guide and native-system examples. */
+#editor,#settingsDialog{background:var(--ga-card)}
