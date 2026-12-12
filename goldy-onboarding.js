@@ -11,11 +11,12 @@
   const valid = v => ['en','zh'].includes(v);
   const adapter = window.GoldyOnboardingAdapter || {};
   let lang = valid(read(key)) ? read(key) : null;
-  let pending = null, installed = false, opened = false, choosing = false;
+  let pending = null, installed = false, opened = false, choosing = false, prompting = false;
   const standalone = () => installed || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+  const isIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const text = {
-    en:{install:'Add to Home Screen',guide:'Getting started',close:'Close',how:'In your current browser, tap its Share or menu button, then choose Add to Home Screen or Install. If that option is unavailable, open this address in a browser that supports installation.',ready:'Tap below to open the system installation confirmation.',retry:'Installation was not confirmed. You can try again from the browser menu.',share:'Share link',copied:'Link copied.',manual:'Copy this address:',choose:'Choose Your Language',change:'Language',unavailable:'Language change could not be saved. Please try again.'},
-    zh:{install:'添加到主屏幕',guide:'使用指引',close:'关闭',how:'点击当前浏览器自带的分享或菜单按钮，选择「添加到主屏幕」或「安装」。如果找不到此选项，再用支持安装的浏览器打开此网址。',ready:'点击下方按钮，打开系统安装确认窗口。',retry:'尚未确认安装，可从浏览器菜单重试。',share:'分享链接',copied:'链接已复制。',manual:'请复制此网址：',choose:'请选择您的语言',change:'语言',unavailable:'语言设置未能保存，请重试。'}
+    en:{install:'Add to Home Screen',manualGuide:'How to add to Home Screen',hideGuide:'Hide installation guide',ios:'Use the Share button in your current browser (in Safari, it may be under the … menu). Scroll to Add to Home Screen, turn on Open as Web App if shown, and tap Add. If the option is missing, check Edit Actions or use a browser that supports it.',guide:'Getting started',close:'Close',how:'In your current browser, tap its Share or menu button, then choose Add to Home Screen or Install. If that option is unavailable, open this address in a browser that supports installation.',ready:'Tap below to open the system installation confirmation.',retry:'Installation was not confirmed. You can try again from the browser menu.',share:'Share link',copied:'Link copied.',manual:'Copy this address:',choose:'Choose Your Language',change:'Language',unavailable:'Language change could not be saved. Please try again.'},
+    zh:{install:'添加到主屏幕',manualGuide:'查看添加到主屏幕指引',hideGuide:'收起安装指引',ios:'点击当前浏览器自带的分享按钮（Safari 可能在 … 菜单中），向下找到「添加到主屏幕」，如有「作为 Web App 打开」选项则开启，再点添加。若找不到，可检查「编辑操作」，或换用支持的浏览器。',guide:'使用指引',close:'关闭',how:'点击当前浏览器自带的分享或菜单按钮，选择「添加到主屏幕」或「安装」。如果找不到此选项，再用支持安装的浏览器打开此网址。',ready:'点击下方按钮，打开系统安装确认窗口。',retry:'尚未确认安装，可从浏览器菜单重试。',share:'分享链接',copied:'链接已复制。',manual:'请复制此网址：',choose:'请选择您的语言',change:'语言',unavailable:'语言设置未能保存，请重试。'}
   };
   let host, panel, chooser, change, entry, title, help, native, close, status, share, shareStatus, chooseStatus;
   const d = () => text[lang || 'en'];
@@ -25,23 +26,24 @@
   function redraw(){
     if(!host)return;
     const v=lang?current():null; if(valid(v))lang=v;
-    const t=d(); entry.textContent=t.install; change.textContent=t.change;
-    title.textContent=t.guide; close.setAttribute('aria-label',t.close); help.textContent=pending?t.ready:t.how;
-    native.textContent=t.install; native.hidden=!pending||standalone();
+    const t=d(); entry.textContent=(pending||prompting)?t.install:opened?t.hideGuide:t.manualGuide; change.textContent=t.change;
+    entry.disabled=prompting; entry.setAttribute('aria-controls','goldy-install-guide'); if(!pending&&!prompting)entry.setAttribute('aria-expanded',String(opened));else entry.removeAttribute('aria-expanded');
+    title.textContent=t.guide; close.setAttribute('aria-label',t.close); help.textContent=pending?t.ready:isIOS?t.ios:t.how;
+    native.textContent=t.install; native.hidden=!pending||standalone();native.disabled=prompting;
     entry.hidden=standalone()||!lang; panel.hidden=!opened||standalone()||!lang;
     if(share)share.textContent=t.share;
     if(!choosing)change.hidden=!!adapter.hasLanguageButtons;
     document.title=short;
   }
   function hide(){opened=false;write(seen,'1');redraw();}
-  function show(){if(!lang||standalone())return;opened=true;status.textContent='';redraw();}
+  function show(focus=false){if(!lang||standalone())return;opened=true;status.textContent='';redraw();if(focus===true){panel.focus({preventScroll:true});panel.scrollIntoView({block:'nearest',inline:'nearest'});}}
   async function install(){
-    if(standalone())return;
-    if(!pending){show();return;}
-    const e=pending;pending=null;
+    if(standalone()||prompting)return;
+    if(!pending){if(opened){hide();entry.focus();}else show(true);return;}
+    const e=pending;pending=null;prompting=true;redraw();
     try{await e.prompt();const result=await e.userChoice;if(result?.outcome==='accepted'){hide();}else{show();status.textContent=d().retry;}}
     catch{show();status.textContent=d().retry;}
-    redraw();
+    finally{prompting=false;redraw();}
   }
   function choose(v){
     try{if(adapter.set && adapter.set(v)===false){chooseStatus.textContent=text[v].unavailable;return;}}
@@ -61,7 +63,7 @@
     const bar=make('div','goldy-onboard-actions');
     entry=button('goldy-install','',install);change=button('goldy-change-language','',openChooser);bar.append(entry,change);
     if(script.dataset.share==='yes'){share=button('goldy-share','',shareLink);bar.append(share);shareStatus=make('p','goldy-share-status');shareStatus.setAttribute('role','status');}
-    panel=make('section','goldy-install-guide');panel.setAttribute('aria-labelledby','goldy-guide-title');panel.hidden=true;
+    panel=make('section','goldy-install-guide');panel.setAttribute('aria-labelledby','goldy-guide-title');panel.tabIndex=-1;panel.hidden=true;
     title=make('h2','goldy-guide-title');close=button('goldy-guide-close','×',hide);help=make('p','goldy-guide-help');native=button('goldy-native-install','',install);status=make('p','goldy-install-status');status.setAttribute('role','status');panel.append(close,title,help,native,status);
     host.append(bar,panel);if(shareStatus)host.append(shareStatus);
     const anchor=document.querySelector('[data-goldy-onboard-anchor]');if(anchor)anchor.append(host);else{host.classList.add('goldy-onboarding-floating');document.body.append(host);}
