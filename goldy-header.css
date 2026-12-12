@@ -146,3 +146,20 @@ body.goldy-guide-open{overflow:hidden;overscroll-behavior:none}
 #goldy-coachmark #goldy-language-reminder p{margin:0;font-size:.84rem;line-height:1.45}
 #goldy-coachmark #goldy-language-choice>p[role=status]:empty{display:none}
 @media(max-height:470px){#goldy-coachmark #goldy-language-choice{gap:6px;padding:0}#goldy-language-titles{gap:4px}#goldy-coachmark #goldy-language-titles h2{font-size:1.2rem}#goldy-coachmark #goldy-language-titles>p{font-size:1rem}#goldy-coachmark #goldy-language-header-sample{gap:5px;padding:7px}#goldy-coachmark #goldy-language-header-sample .goldy-header-languages button{height:42px;min-height:42px}#goldy-coachmark #goldy-language-reminder{gap:3px}}
+
+/* 1020 confirmed exception: transparent English homepage header. */
+body[data-goldy-header-app="english"] #goldy-onboarding.goldy-header-controls{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
+body[data-goldy-header-app="english"] #goldy-onboarding.goldy-header-controls::before{display:none!important}
+body[data-goldy-header-app="english"] #goldy-release-version{position:absolute;left:0;right:0;bottom:calc(65px + env(safe-area-inset-bottom,0px));padding:3px 6px;background:transparent;border:0;z-index:4;pointer-events:none}
+body[data-goldy-header-app="english"] #home-stage .v48-scroll{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))!important}
+body[data-goldy-header-app="ledger"] header #goldy-onboarding{background:var(--gh-bg)}
+body[data-goldy-header-app="ledger"] #goldy-onboarding.goldy-header-controls,body[data-goldy-header-app="marketing"] #goldy-onboarding.goldy-header-controls{background:var(--ga-gradient,var(--gh-bg))}
+body[data-goldy-header-app="drive"] #goldy-language-header-sample .goldy-header-brand,body[data-goldy-header-app="destiny"] #goldy-language-header-sample .goldy-header-brand{text-align:left}
+/* Same modal dimensions; compact only the native confirmation illustration at narrow widths. */
+@media(max-width:350px){
+ #goldy-coachmark[data-step="5"] .goldy-guide-confirm{gap:5px;padding:5px}
+ #goldy-coachmark[data-step="5"] .goldy-guide-confirm-head{padding:2px}
+ #goldy-coachmark[data-step="5"] .goldy-guide-app-info{padding:6px;gap:6px}
+ #goldy-coachmark[data-step="5"] .goldy-guide-app-info small{margin-top:4px;padding-top:4px}
+ #goldy-coachmark[data-step="5"] .goldy-guide-toggle{padding:7px}
+}
