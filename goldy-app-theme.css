@@ -1,0 +1,20 @@
+/* period: approved brand palette; only color, no business or layout changes. */
+:root{--ga-ink:#934C6C;--ga-edge:#E6B7CC;--ga-soft:#FFF4F6;--ga-light:#FCE8EF;--ga-mid:#E8A4C0;--ga-deep:#D98BAE;--ga-gradient:linear-gradient(135deg,var(--ga-light) 0%,var(--ga-mid) 40%,#fff 62%,var(--ga-light) 82%,var(--ga-mid) 100%);--ga-selected:linear-gradient(135deg,var(--ga-light),var(--ga-mid),var(--ga-light));--ga-action:linear-gradient(135deg,var(--ga-light),var(--ga-mid));}
+
+:root{--accent:var(--ga-ink);--gold:var(--ga-deep);--line:var(--ga-edge);background:var(--ga-soft)}
+body,#app{background:var(--ga-soft)}
+body[data-goldy-header-theme="period"]{--gh-ink:var(--ga-ink);--gh-border:var(--ga-edge);--gh-selected:var(--ga-mid);--gh-soft:var(--ga-soft);--gh-bg:var(--ga-gradient)}
+#app header,body[data-goldy-header-theme="period"] #app header{background-color:var(--ga-light);background-image:var(--ga-gradient)}
+#app header h1,#app header>p,.month{color:var(--ga-ink)}
+.card,.nav,dialog,input,select,textarea,.secondary{border-color:var(--ga-edge)}
+.primary{background:var(--ga-action);color:var(--ga-ink);border-color:var(--ga-edge)}
+.secondary,.plain{background:var(--ga-light);color:var(--ga-ink)}
+.link:not(.danger),.history button:not(.danger),.tab.active{color:var(--ga-ink)}
+.tab.active{background:var(--ga-light)}
+.note,.badge-local,.avatar{background:var(--ga-light);color:var(--ga-ink)}
+.track{background:var(--ga-light)}
+.fill:not(.out){background:var(--ga-mid)}
+.day.today{box-shadow:inset 0 0 0 1.5px var(--ga-deep)}
+.day.selected{outline-color:var(--ga-ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline-color:var(--ga-ink)}
+/* Recorded, estimated, fertile-window, abnormal, error and delete colors are unchanged. */
