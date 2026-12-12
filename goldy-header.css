@@ -39,3 +39,11 @@ body[data-goldy-header-app="english"] #goldy-onboarding{background:rgba(255,255,
 body[data-goldy-header-app="drive"] header:has([data-goldy-header-anchor]){display:block!important;padding:0!important}body[data-goldy-header-app="drive"] .goldy-drive-search-row{display:flex;justify-content:flex-end;padding:4px 12px}body[data-goldy-header-app="drive"] #searchButton{background:transparent;border:0;color:var(--gh-ink);font-size:24px;line-height:1;min-height:40px;min-width:40px}
 body[data-goldy-header-app="destiny"] header.header{background:transparent;padding:0}
 body[data-goldy-header-theme="green"]{--gh-ink:#286745;--gh-border:#c3e5c7;--gh-selected:#9ed8ac;--gh-soft:#f3fff2;--gh-bg:linear-gradient(130deg,#94cfa4 0%,#d4f0d7 22%,#fbfff4 39%,#b2e0bd 55%,#e5efc7 72%,#fff4d6 88%,#8bc49b 100%)}
+
+/* Period installation pilot: non-interactive icon examples, never point outside the page. */
+#goldy-coachmark[data-step="1"] #goldy-coach-arrow{display:none!important}
+#goldy-coachmark[data-step="1"]{max-height:calc(100dvh - 30px - env(safe-area-inset-bottom));overflow:auto}
+#goldy-browser-share-example{display:grid;width:auto;height:auto;gap:6px;margin:8px 0}
+#goldy-browser-share-example .goldy-path-row{display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid var(--gh-border);border-radius:8px;background:rgba(255,255,255,.64);font-size:.88rem;line-height:1.4}
+#goldy-browser-share-example .goldy-path-row svg{width:20px;height:20px;flex:none;stroke-linecap:round;stroke-linejoin:round}
+#goldy-coachmark button:disabled{opacity:.55;cursor:default}
