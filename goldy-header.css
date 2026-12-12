@@ -103,3 +103,11 @@ body[data-goldy-header-theme="period"] #goldy-coachmark{border-color:#e9a1be}
 /* First-language sample: same fine-line SVG treatment as live homepage. */
 #goldy-coachmark #goldy-language-header-sample .goldy-header-icons svg{display:block;width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #goldy-coachmark #goldy-language-header-sample .goldy-header-icons button[data-original-disabled="true"]{opacity:.45}
+
+/* Confirmed guide heading and single-line step titles; window size and live homepage unchanged. */
+#goldy-guide-heading-row{display:flex;align-items:center;gap:8px;flex:none;border-bottom:1px solid #eee;padding-bottom:8px;margin-bottom:8px}
+#goldy-coachmark #goldy-guide-heading{flex:1;min-width:0;font-size:1.35rem;font-weight:700;margin:0;line-height:1.2;white-space:nowrap}
+#goldy-guide-heading-row #goldy-coach-close{float:none;flex:none;margin:0}
+#goldy-coachmark #goldy-guide-title{margin-right:0;white-space:nowrap}
+#goldy-coachmark #goldy-guide-help,#goldy-coachmark #goldy-language-title,#goldy-coachmark #goldy-language-choice>p:first-of-type{white-space:nowrap}
+#goldy-guide-devices[hidden]{display:none!important}
