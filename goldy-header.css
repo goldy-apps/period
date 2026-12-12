@@ -133,3 +133,16 @@ body.goldy-guide-open{overflow:hidden;overscroll-behavior:none}
 
 /* Shared release label: normal document flow, above the existing fixed navigation clearance. */
 #goldy-release-version{display:block;box-sizing:border-box;width:100%;padding:10px 6px 8px;margin:0;text-align:center;white-space:nowrap;font-size:clamp(9px,2.8vw,12px);line-height:1.4;font-weight:400;color:var(--gh-ink);border-top:1px solid var(--gh-border);font-variant-numeric:tabular-nums}
+
+/* Approved first-language layout: same modal geometry, evenly distributed content. */
+#goldy-coachmark #goldy-language-choice{justify-content:space-evenly;gap:12px;padding:8px 0;min-height:0}
+#goldy-language-titles{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0;flex:none}
+#goldy-coachmark #goldy-language-titles h2{font-size:1.45rem;margin:0;line-height:1.2;white-space:nowrap}
+#goldy-coachmark #goldy-language-titles>p{font-size:1.15rem;font-weight:600;margin:0;line-height:1.35;white-space:nowrap;color:var(--gh-ink)}
+#goldy-coachmark #goldy-language-header-sample{padding:10px 8px;gap:12px;background:var(--gh-bg)}
+#goldy-coachmark #goldy-language-header-sample .goldy-header-brand{text-align:left}
+#goldy-coachmark #goldy-language-header-sample .goldy-header-languages button{height:46px;min-height:46px}
+#goldy-coachmark #goldy-language-reminder{display:flex;flex-direction:column;gap:8px;flex:none}
+#goldy-coachmark #goldy-language-reminder p{margin:0;font-size:.84rem;line-height:1.45}
+#goldy-coachmark #goldy-language-choice>p[role=status]:empty{display:none}
+@media(max-height:470px){#goldy-coachmark #goldy-language-choice{gap:6px;padding:0}#goldy-language-titles{gap:4px}#goldy-coachmark #goldy-language-titles h2{font-size:1.2rem}#goldy-coachmark #goldy-language-titles>p{font-size:1rem}#goldy-coachmark #goldy-language-header-sample{gap:5px;padding:7px}#goldy-coachmark #goldy-language-header-sample .goldy-header-languages button{height:42px;min-height:42px}#goldy-coachmark #goldy-language-reminder{gap:3px}}
