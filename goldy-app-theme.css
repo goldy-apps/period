@@ -36,3 +36,13 @@ body[data-goldy-header-theme="period"] #app header,#app header{background-image:
 #app .fill:not(.out){background:var(--ga-selected)}
 /* Keep the confirmed white guide and native-system examples. */
 #editor,#settingsDialog{background:var(--ga-card)}
+
+/* Mother layout integration: canvas and header wrapper only. */
+html,body,#app{background:var(--goldy-page-bg,#FFFBFD)}
+body[data-goldy-header-theme="period"] #app header{padding:0 10px!important;border-radius:0;background:transparent!important;background-image:none!important;box-shadow:none!important;position:sticky;top:0;z-index:8;}
+body[data-goldy-header-theme="period"] #app header #goldy-onboarding{background:var(--ga-gradient,var(--gh-bg));padding:8.5px 9px;border-radius:12px}
+#app .wrap{padding-inline:10px}
+
+body[data-goldy-header-app="period"]{--gh-ink:var(--ga-ink);--gh-border:var(--ga-edge);--gh-selected:var(--ga-mid);--gh-soft:var(--ga-soft);--gh-bg:var(--ga-gradient)}
+
+body[data-goldy-header-app="period"]{background:var(--goldy-page-bg,#FFFBFD)}
