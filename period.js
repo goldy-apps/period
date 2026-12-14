@@ -49,18 +49,21 @@ function mergePeriodPasses(passes){
   if(old.days!==row.days){old.uncertain=true;continue}
   if(!old.cycle&&row.cycle)old.cycle=row.cycle;
  }}
- const rows=[...byDate.values()].sort((a,b)=>b.start.localeCompare(a.start));
- return {rows,unparsed:notes};
+ const rows=[...byDate.values()].sort((a,b)=>a.start.localeCompare(b.start)),D=86400000,day=s=>Date.parse(s+'T00:00:00Z')/D,remove=new Set();
+ // Resolve competing recognized dates only if both surrounding source intervals independently support one.
+ // Never generate a new date or duration from the cycle length.
+ for(let i=1;i<rows.length-2;i++){
+  const prev=rows[i-1],a=rows[i],b=rows[i+1],next=rows[i+2];
+  if(a.backup||b.backup||a.days!==b.days||day(b.start)-day(a.start)>3)continue;
+  if(!prev.cycle||!a.cycle||!b.cycle)continue;
+  const score=r=>Number(day(r.start)-day(prev.start)===prev.cycle)+Number(day(next.start)-day(r.start)===r.cycle);
+  if(score(a)===2&&score(b)===0)remove.add(b);else if(score(b)===2&&score(a)===0)remove.add(a);
+ }
+ return {rows:rows.filter(r=>!remove.has(r)).reverse(),unparsed:notes};
 }
 let importRows=[],importBusy=false,importLib=null,importNotes=[];
 const importDialog=$('#importDialog');
 function importMessage(s){$('#importStatus').textContent=s}
-function importCycleWarnings(){
- const chron=importRows.filter(r=>valid(r.start)).slice().sort((a,b)=>a.start.localeCompare(b.start));
- const warnings=[];
- for(let i=0;i<chron.length-1;i++){const r=chron[i],n=diff(chron[i+1].start,r.start);if(r.cycle&&r.cycle!==n)warnings.push(r.start+': '+r.cycle+' ≠ '+n)}
- return warnings;
-}
 function importReview(){
  const host=$('#importReview'), has=importRows.length>0;
  const fmtFull=s=>valid(s)?(lang==='zh'?s.slice(0,4)+'年'+Number(s.slice(5,7))+'月'+Number(s.slice(8,10))+'日':s):tr('选择日期','Choose date');
@@ -166,7 +169,7 @@ $('#importSave').addEventListener('click',()=>{
  }
  if(!storageOk||!set(key,next)){importMessage(tr('保存失败，原有记录未改变。','Save failed; existing records unchanged.'));return}
  records=next;importRows=[];importDialog.close();tab='records';render();window.scrollTo(0,0);
- alert(tr('成功导入 ','Imported ')+added+tr(' 条，跳过重复 ',' rows; skipped ')+duplicates+tr(' 条。',' duplicates.'));
+ const note=document.createElement('p');note.className='muted';note.setAttribute('role','status');note.textContent=tr('成功导入 ','Imported ')+added+tr(' 条，跳过重复 ',' rows; skipped ')+duplicates+tr(' 条。',' duplicates.');root.querySelector('main')?.prepend(note);
 });
 importDialog.addEventListener('cancel',e=>{if(importBusy)e.preventDefault()});
 importDialog.querySelector('.close').addEventListener('click',e=>{if(!importBusy)importDialog.close()});
