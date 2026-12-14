@@ -17,7 +17,94 @@ function home(){let p=prediction(), r=sorted(), first=month+'-01', offset=new Da
 function stats(full){let r=sorted(),c=lengths().map(x=>x.n),d=r.map(duration).filter(x=>x!==null);return `<div class="stats">${(full?[[r.length,tr('累计记录','Records')],[c.filter(outCycle).length,tr('超出周期范围','Cycles outside range')],[d.filter(outPeriod).length,tr('超出经期范围','Periods outside range')]]:[[avg(c)??'—',tr('平均周期（天）','Avg cycle (days)')],[avg(d)??'—',tr('平均经期（天）','Avg period (days)')],[r.length,tr('累计记录','Records')]]).map(([a,b])=>`<div><strong>${a}</strong><span>${b}</span></div>`).join('')}</div>`;}
 function history(){let r=sorted(),c=new Map(lengths().map(x=>[x.start,x.n]));let year='';let rows=r.reverse().map(x=>{let y=x.start.slice(0,4),head=y!==year?`<tr><td colspan="4" style="color:#a56937;font-weight:700;text-align:left">${y}</td></tr>`:'';year=y;let n=c.get(x.start),d=duration(x);return head+`<tr><td>${fmt(x.start)}</td><td class="${d!==null&&outPeriod(d)?'out':''}">${d??tr('进行中','Ongoing')}</td><td class="${n!==undefined&&outCycle(n)?'out':''}">${n??tr('当前','Current')}</td><td><button data-action="edit" data-id="${esc(x.id)}">${tr('修改','Edit')}</button></td></tr>`}).join('');return `<section class="card">${stats(true)}</section><section class="card"><div class="row"><h2>${tr('经期历史','Period history')}</h2><button class="secondary" data-action="new">＋ ${tr('添加','Add')}</button></div>${r.length?`<table class="history"><thead><tr><th>${tr('开始日期','Start')}</th><th>${tr('经期天数','Period days')}</th><th>${tr('周期天数','Cycle days')}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">${tr('还没有经期记录。','No period records yet.')}</div>`}<p class="muted">${tr('周期天数为本次开始至下次开始的间隔。','Cycle length is the interval between consecutive start dates.')}</p></section>`;}
 function analysis(){let c=lengths().slice(-12),d=sorted().map(x=>({start:x.start,n:duration(x)})).filter(x=>x.n!==null).slice(-12),max=Math.max(40,...c.map(x=>x.n)),p=prediction();function bars(arr,m,check){return arr.length?`<div class="bars">${arr.map(x=>`<div class="barrow"><span>${fmt(x.start)}</span><div class="track"><div class="fill ${check(x.n)?'out':''}" style="width:${x.n/m*100}%"></div></div><span>${x.n} ${tr('天','d')}</span></div>`).join('')}</div>`:`<div class="empty">${tr('记录不足，暂无法绘制趋势。','Not enough records to show a trend.')}</div>`}return `<section class="card hero-card"><h2>${tr('经期分析','Period analysis')}</h2>${stats(false)}</section><section class="card"><h2>${tr('周期长度趋势','Cycle length trend')}</h2>${bars(c,max,outCycle)}<p class="muted">${tr('自设参考范围','Your reference range')}: ${settings.minCycle}–${settings.maxCycle} ${tr('天','days')}</p></section><section class="card"><h2>${tr('经期天数趋势','Period duration trend')}</h2>${bars(d,Math.max(8,...d.map(x=>x.n)),outPeriod)}</section><section class="card"><h2>${tr('周期规律性','Cycle variation')}</h2>${c.length>=2?`<p>${tr('近期最长与最短周期相差','Difference between longest and shortest recent cycle')}: <strong>${Math.max(...c.map(x=>x.n))-Math.min(...c.map(x=>x.n))}</strong> ${tr('天','days')}</p>`:`<p class="muted">${tr('至少两个完整周期才可比较。','At least two completed cycles are needed.')}</p>`}<div class="note">${tr('统计和预测仅用于记录参考，不是医疗诊断。易孕期估计不能作为避孕依据。','Statistics and predictions are for tracking only, not medical diagnosis. Fertile-window estimates must not be used for contraception.')}</div>${p?.irregular?`<p class="muted">${tr('近期周期波动较大，暂不显示易孕期估计。','Recent cycles vary widely, so fertile-window estimates are hidden.')}</p>`:''}</section>`;}
-function me(){return `<section class="card hero-card"><div class="profile"><div class="avatar">G</div><div><h2 style="margin:0">Goldy Magic Period</h2><small>${tr('本机私人记录','Private device records')}</small></div></div></section><section class="card"><h2>${tr('经期记录','Period records')}</h2>${stats(true)}<button class="link" data-tab="records">${tr('查看更多 ›','View all ›')}</button></section><section class="card"><h2>${tr('设置','Settings')}</h2><div class="settings-line"><span>${tr('经期设置','Period settings')}</span><button class="link" data-action="settings">${tr('修改 ›','Edit ›')}</button></div><div class="settings-line"><span>${tr('导出私人记录','Export private records')}</span><button class="link" data-action="export">${tr('导出 ›','Export ›')}</button></div><div class="settings-line"><span>${tr('数据保存','Data storage')}</span><span class="badge-local">${tr('仅本机','Local only')}</span></div><p class="muted">${tr('当前版本未接入账号、云同步或推送。清除浏览器数据可能丢失记录，请定期导出。','This version has no account, cloud sync or push notifications. Clearing browser data may erase records; export a backup regularly.')}</p></section><p class="muted" style="text-align:center">${tr('版本 · 20261212-2341','Version · 20261212-2341')}</p>`;}
+
+function parsePeriodScreenshot(raw) {
+ const rows=[], unparsed=[];let year=null;
+ for(const line of String(raw).normalize('NFKC').split(/\r?\n/)){
+  const s=line.trim().replace(/[丨|]/g,' ').replace(/[，,]/g,' ');
+  const y=s.match(/^\s*(20\d{2}|19\d{2})\s*年?\s*$/);
+  if(y){year=Number(y[1]);continue}
+  const explicit=s.match(/^\s*((?:19|20)\d{2})[-/.年]\s*(\d{1,2})[-/.月]\s*(\d{1,2})日?\s+(\d{1,2})(?=\s|$)/);
+  const short=s.match(/^\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2})(?=\s|$)/) || s.match(/^\s*(\d{1,2})[/-](\d{1,2})\s+(\d{1,2})(?=\s|$)/);
+  let yy,m,d,days;if(explicit){[,yy,m,d,days]=explicit;year=Number(yy)}else if(short&&year){yy=year;[,m,d,days]=short}else {if(short||/\d{1,2}\s*月\s*\d{1,2}/.test(s))unparsed.push(s);continue}
+  const start=String(yy)+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  const t=Date.parse(start+'T00:00:00Z'),count=Number(days);
+  if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==start||count<1||count>60){unparsed.push(s);continue}
+  rows.push({start,days:count});
+ }
+ return {rows,unparsed}
+}
+let importRows=[],importBusy=false,importLib=null,importNotes=[];
+const importDialog=$('#importDialog');
+function importMessage(s){$('#importStatus').textContent=s}
+function importReview(){
+ const host=$('#importReview');
+ host.innerHTML=importRows.length?'<table class="history"><thead><tr><th>'+tr('开始日期','Start date')+'</th><th>'+tr('经期天数','Period days')+'</th><th>'+tr('移除','Remove')+'</th></tr></thead><tbody>'+importRows.map((r,i)=>'<tr><td><input type="date" data-import-start="'+i+'" value="'+esc(r.start)+'" aria-label="'+tr('开始日期','Start date')+'"></td><td><input type="number" min="1" max="60" data-import-days="'+i+'" value="'+esc(r.days??'')+'" aria-label="'+tr('经期天数','Period days')+'"></td><td><button type="button" class="danger" data-import-remove="'+i+'" aria-label="'+tr('移除','Remove')+'">−</button></td></tr>').join('')+'</tbody></table>':'';
+ $('#importSave').disabled=importBusy||!importRows.length;
+}
+function openImport(){
+ importRows=[];importNotes=[];$('#importFiles').value='';$('#importText').value='';
+ $('#importTitle').textContent=tr('导入私人记录','Import private records');
+ $('#importInfo').textContent=tr('选择经期分析截图（可多张）或原来导出的 JSON 文件。截图在设备浏览器内识别；首次需要联网下载识别组件，不上传照片。识别后请核对日期和经期天数。','Choose period-history screenshots (multiple allowed) or a previously exported JSON file. OCR runs on this device; the first use downloads the engine, not your photos. Review dates and duration.');
+ $('#importFileLabel').textContent=tr('选择截图或备份文件','Choose screenshots or backup');
+ $('#importTextLabel').textContent=tr('识别文字／手动粘贴（含年份）','OCR text / paste text (include years)');
+ $('#importParse').textContent=tr('解析文字','Parse text');
+ $('#importAdd').textContent=tr('＋ 添加一条','＋ Add row');
+ $('#importSave').textContent=tr('确认导入','Confirm import');
+ importMessage('');importReview();importDialog.showModal();
+}
+function getOCR(){if(window.Tesseract)return Promise.resolve(window.Tesseract);if(!importLib)importLib=new Promise((resolve,reject)=>{let s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';const t=setTimeout(()=>{s.remove();reject(Error('timeout'))},30000);s.onload=()=>{clearTimeout(t);window.Tesseract?resolve(window.Tesseract):reject(Error('missing engine'))};s.onerror=()=>{clearTimeout(t);reject(Error('load failed'))};document.head.append(s)}).catch(e=>{importLib=null;throw e});return importLib}
+function applyText(raw){
+ const p=parsePeriodScreenshot(raw);
+ importRows.push(...p.rows);
+ importNotes.push(...p.unparsed);
+ return p.rows.length;
+}
+$('#importFiles').addEventListener('change',async e=>{
+ if(importBusy)return;const files=Array.from(e.target.files||[]);if(!files.length)return;
+ importBusy=true;$('#importFiles').disabled=$('#importParse').disabled=$('#importAdd').disabled=true;importReview();
+ let worker=null,failed=0;
+ try{for(const file of files){
+  try{
+   if(/\.json$/i.test(file.name)||file.type==='application/json'){
+    const data=JSON.parse(await file.text());if(data.format!=='goldy.period.v1'||!Array.isArray(data.records))throw Error('format');
+    for(const r of data.records){if(!r||!valid(r.start)||(r.end&&(!valid(r.end)||r.end<r.start))){importNotes.push(tr('备份中存在无效日期','Invalid date in backup'));continue}importRows.push({start:r.start,days:r.end?diff(r.end,r.start)+1:null,backup:r});}
+   }else{
+    if(!file.type.startsWith('image/')&&!/\.(png|jpe?g|webp)$/i.test(file.name))throw Error('format');
+    importMessage(tr('正在加载/识别截图…','Loading / recognizing screenshot…'));
+    if(!worker){const lib=await getOCR();worker=await lib.createWorker(['chi_sim','eng'],1,{logger:m=>{if(importDialog.open)importMessage(tr('正在识别… ','Recognizing… ')+(Number.isFinite(m.progress)?Math.round(m.progress*100)+'%':'') )}});await worker.setParameters({tessedit_pageseg_mode:6,preserve_interword_spaces:'1'})}
+    const result=await worker.recognize(file),raw=result.data.text||'';
+    $('#importText').value+=($('#importText').value?'\n':'')+raw;
+    if(!applyText(raw))failed++;
+   }
+  }catch(err){failed++;if(worker){try{await worker.terminate()}catch{}worker=null}}
+ }}finally{if(worker)try{await worker.terminate()}catch{}importBusy=false;$('#importFiles').disabled=$('#importParse').disabled=$('#importAdd').disabled=false;$('#importFiles').value='';importReview();importMessage(tr('待核对：','Review: ')+importRows.length+tr(' 条。未识别/读取失败：',' rows. Unread or failed: ')+failed+tr(' 个文件；未解析行：',' files; unparsed rows: ')+importNotes.length+tr('。可修改识别文字或手动补充。',' . Edit OCR text or add missing rows manually.'))}
+});
+$('#importParse').addEventListener('click',()=>{if(importBusy)return;const p=parsePeriodScreenshot($('#importText').value);importRows=p.rows;importNotes=p.unparsed;importReview();importMessage(tr('已解析 ','Parsed ')+p.rows.length+tr(' 条，未解析 ',' rows; unparsed ')+p.unparsed.length+tr(' 行。',' rows.'))});
+$('#importAdd').addEventListener('click',()=>{importRows.push({start:'',days:3});importReview()});
+$('#importReview').addEventListener('input',e=>{const a=e.target.dataset.importStart,b=e.target.dataset.importDays;if(a!==undefined)importRows[Number(a)].start=e.target.value;if(b!==undefined)importRows[Number(b)].days=e.target.value===''?null:Number(e.target.value)});
+$('#importReview').addEventListener('click',e=>{const b=e.target.closest('[data-import-remove]');if(b){importRows.splice(Number(b.dataset.importRemove),1);importReview()}});
+$('#importSave').addEventListener('click',()=>{
+ if(importBusy||!importRows.length)return;
+ const next=records.slice();let added=0,duplicates=0;
+ for(const r of importRows){
+  const s=r.start,days=r.days,ongoing=days===null&&r.backup&&!r.backup.end;
+  if(!valid(s)||s>today()||(!ongoing&&(!Number.isInteger(days)||days<1||days>60))){importMessage(tr('存在无效日期或经期天数，请修改后再导入。','Invalid date or duration. Correct before importing.'));return}
+  const en=ongoing?'':add(s,days-1);if(en&&en>today()){importMessage(tr('结束日期不能晚于今天。','End date cannot be in the future.'));return}
+  const same=next.find(x=>x.start===s);
+  if(same){if((same.end||'')===en){duplicates++;continue}importMessage(tr('与已有同日起始记录冲突，请移除该行或先修改原记录：','Conflicting start date; remove the row or edit the original record first: ')+s);return}
+  if(next.some(x=>s<=(x.end||today())&&x.start<=(en||today()))){importMessage(tr('经期与已有记录重叠，请核对：','Period overlaps an existing record: ')+s);return}
+  const b=r.backup||{};
+  next.push({id:globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),start:s,end:en,flow:['light','medium','heavy'].includes(b.flow)?b.flow:'',pain:['none','mild','moderate','severe'].includes(b.pain)?b.pain:'',notes:typeof b.notes==='string'?b.notes:''});added++;
+ }
+ if(!storageOk||!set(key,next)){importMessage(tr('保存失败，原有记录未改变。','Save failed; existing records unchanged.'));return}
+ records=next;importRows=[];importDialog.close();tab='records';render();window.scrollTo(0,0);
+ alert(tr('成功导入 ','Imported ')+added+tr(' 条，跳过重复 ',' rows; skipped ')+duplicates+tr(' 条。',' duplicates.'));
+});
+importDialog.addEventListener('cancel',e=>{if(importBusy)e.preventDefault()});
+importDialog.querySelector('.close').addEventListener('click',e=>{if(!importBusy)importDialog.close()});
+
+function me(){return `<section class="card hero-card"><div class="profile"><div class="avatar">G</div><div><h2 style="margin:0">Goldy Magic Period</h2><small>${tr('本机私人记录','Private device records')}</small></div></div></section><section class="card"><h2>${tr('经期记录','Period records')}</h2>${stats(true)}<button class="link" data-tab="records">${tr('查看更多 ›','View all ›')}</button></section><section class="card"><h2>${tr('设置','Settings')}</h2><div class="settings-line"><span>${tr('经期设置','Period settings')}</span><button class="link" data-action="settings">${tr('修改 ›','Edit ›')}</button></div><div class="settings-line"><span>${tr('导出私人记录','Export private records')}</span><button class="link" data-action="export">${tr('导出 ›','Export ›')}</button></div><div class="settings-line"><span>${tr('导入私人记录','Import private records')}</span><button class="link" data-action="import">${tr('导入 ›','Import ›')}</button></div><div class="settings-line"><span>${tr('数据保存','Data storage')}</span><span class="badge-local">${tr('仅本机','Local only')}</span></div><p class="muted">${tr('当前版本未接入账号、云同步或推送。清除浏览器数据可能丢失记录，请定期导出。','This version has no account, cloud sync or push notifications. Clearing browser data may erase records; export a backup regularly.')}</p></section><p class="muted" style="text-align:center">${tr('版本 · 20261214-2037','Version · 20261214-2037')}</p>`;}
 const title=()=>({home:tr('首页','Home'),records:tr('经期记录','Records'),analysis:tr('经期分析','Analysis'),me:tr('我的','Me')})[tab];
 function render(){document.documentElement.lang=lang==='zh'?'zh-Hans':'en';let st=status();root.innerHTML=`<header><div data-goldy-header-anchor></div></header>${tab==='home'?'':`<div class="wrap"><h1>${title()}</h1><p class="muted">${tr('了解自己的节奏','Understand your rhythm')}</p></div>`}<div id="storageWarning" ${storageOk?'hidden':''}>${tr('本机存储不可用，记录可能无法保存。','Device storage is unavailable; records may not persist.')}</div><main class="wrap">${({home,records:history,analysis,me})[tab]()}</main><nav class="nav" aria-label="Navigation">${Object.keys(icons).map(k=>`<button class="tab ${tab===k?'active':''}" data-tab="${k}" aria-current="${tab===k?'page':'false'}"><svg viewBox="0 0 24 24" aria-hidden="true">${icons[k]}</svg>${({home:tr('首页','Home'),records:tr('记录','Records'),analysis:tr('分析','Analysis'),me:tr('我的','Me')})[k]}</button>`).join('')}</nav>`;
 window.GoldyOnboarding?.refresh();
@@ -29,6 +116,6 @@ function openSettings(){let labels={cycle:['默认周期（天）','Default cycl
 $('#settingsForm').addEventListener('submit',e=>{e.preventDefault();let n=Object.fromEntries(Object.keys(settings).map(k=>[k,Number($('#setting-'+k).value)]));if(n.minCycle>n.maxCycle||n.minPeriod>n.maxPeriod||n.duration>=n.cycle||Object.values(n).some(x=>!Number.isInteger(x)||x<1||x>365)){ $('#settingsError').textContent=tr('请检查范围与周期设置。','Check reference ranges and cycle settings.');return}if(!set(settingsKey,n)){$('#settingsError').textContent=tr('保存失败。','Save failed.');return}settings=n;conf.close();render();});
 $('#recordForm').addEventListener('submit',saveRecord);$('#deleteRecord').addEventListener('click',()=>{if(!editing||!confirm(tr('确定删除这条记录？','Delete this record?')))return;let n=records.filter(x=>x.id!==editing);if(set(key,n)){records=n;modal.close();render()}else $('#editError').textContent=tr('删除失败。','Delete failed.');});
 document.addEventListener('goldy:timechange',e=>{if(tab!=='home'||!e.target.classList.contains('gt-pink'))return;const {value,period}=e.detail;[selected,periodTime]=value.split('T');month=selected.slice(0,7);periodMode=period;try{localStorage.setItem('goldy.period.report-period',period)}catch{}render()});
-root.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let a=b.dataset.action;if(b.dataset.tab){tab=b.dataset.tab;render();window.scrollTo(0,0);return}if(b.dataset.date){selected=b.dataset.date;month=selected.slice(0,7);render();return}if(a==='prev'||a==='next'){let [y,m]=month.split('-').map(Number),x=new Date(Date.UTC(y,m-1+(a==='prev'?-1:1),1));month=x.toISOString().slice(0,7);render()}else if(a==='today'){selected=today();month=selected.slice(0,7);render()}else if(a==='new'||a==='edit')openEditor(b.dataset.id);else if(a==='settings')openSettings();else if(a==='language')window.GoldyOnboarding?.chooseLanguage();else if(a==='export'){let blob=new Blob([JSON.stringify({format:'goldy.period.v1',records,settings},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Goldy-Period-'+today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}});
+root.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let a=b.dataset.action;if(b.dataset.tab){tab=b.dataset.tab;render();window.scrollTo(0,0);return}if(b.dataset.date){selected=b.dataset.date;month=selected.slice(0,7);render();return}if(a==='prev'||a==='next'){let [y,m]=month.split('-').map(Number),x=new Date(Date.UTC(y,m-1+(a==='prev'?-1:1),1));month=x.toISOString().slice(0,7);render()}else if(a==='today'){selected=today();month=selected.slice(0,7);render()}else if(a==='new'||a==='edit')openEditor(b.dataset.id);else if(a==='settings')openSettings();else if(a==='language')window.GoldyOnboarding?.chooseLanguage();else if(a==='import')openImport();else if(a==='export'){let blob=new Blob([JSON.stringify({format:'goldy.period.v1',records,settings},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Goldy-Period-'+today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}});
 for(let b of document.querySelectorAll('[data-close]'))b.addEventListener('click',()=>b.closest('dialog').close());render();
 })();
