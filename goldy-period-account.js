@@ -1,12 +1,13 @@
-/* Period identity UI adapted from Marketing 2118. Auth only; no Period data is read or written by this module. */
+/* Goldy Account identity and account-scoped Period sync connection. */
 (()=>{'use strict';
 let auth, sdk, ready=false, failure=false, busy=false, lastMail=0, cached=null, context=null, activeKey='', pendingNotice='';
 let init;const ensureAuth=()=>init??=(async()=>{try{
  const [app,a]=await Promise.all([import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js')]);
  sdk=a;const cfg={apiKey:'AIzaSyApRDV2p1FXiQ_HjxpqFaRog2Su6ITc-lk',authDomain:'goldy-apps-account.firebaseapp.com',projectId:'goldy-apps-account',appId:'1:374148900270:web:55aa334fc039377b14d43f'};
- auth=a.initializeAuth(app.initializeApp(cfg,'goldy-period-account'),{persistence:[a.browserLocalPersistence,a.browserSessionPersistence,a.inMemoryPersistence]});
- await auth.authStateReady();ready=true;
- }catch{failure=true}finally{if(cached?.isConnected)render(cached,context)}})();
+ const firebaseApp=app.initializeApp(cfg,'goldy-period-account');auth=a.initializeAuth(firebaseApp,{persistence:[a.browserLocalPersistence,a.browserSessionPersistence,a.inMemoryPersistence]});
+ await auth.authStateReady();ready=true;window.GoldyPeriodSync?.connect(firebaseApp,auth,a);
+ }catch{failure=true}finally{if(cached?.isConnected)render(cached,context)}if(['zh','en'].includes(localStorage.getItem('goldy.period.ui')))void ensureAuth();
+})();
 const errors={
  'auth/email-already-in-use':['该邮箱已注册，请登录或重设密码。','This email is already registered. Sign in or reset your password.'],
  'auth/invalid-credential':['邮箱或密码不正确。','Incorrect email or password.'],
@@ -22,7 +23,7 @@ function render(box,c){if(!c)return;const {tr:t,node:n,link:b,field:f,mode,go,fi
  const button=(z,e,fn,cls='mkt-primary')=>{const v=b(t(z,e),fn,cls);v.disabled=busy;return v};
  const primary=(z,e,fn)=>button(z,e,fn);
  const user=auth?.currentUser;
- box.append(p('登录只用于金耀账号身份验证。经期记录仍只存于本设备，不上传或同步。','Email sign-in is for Goldy Account only. Period records stay on this device and are not uploaded or synced.'));
+ box.append(p('登录 Goldy Account 并启用云同步，自动备份您的私人经期记录。未登录时仅保存在本机。','Sign in to Goldy Account and enable cloud sync to back up your private period records. Guest records stay on this device.'));
  const visible=()=>cached===box&&box.isConnected;
  const rerender=()=>{if(visible())render(box,c)};
  async function run(fn){if(busy||!ready)return;busy=true;const controls=[...box.querySelectorAll('button,input')];const states=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);try{await fn()}catch(e){notice(errors[e?.code]||['操作未成功，请重试。','Unable to complete the request. Try again.'],true)}finally{busy=false;controls.forEach((x,i)=>x.disabled=states[i]);if(cached!==box&&cached?.isConnected)render(cached,context)}}
@@ -32,7 +33,7 @@ function render(box,c){if(!c)return;const {tr:t,node:n,link:b,field:f,mode,go,fi
  if(user){
   if(!user.emailVerified){box.append(n('h3','',t('验证电子邮箱','Verify Email')),p(user.email||'',user.email||''),p('请打开邮箱中的验证链接，然后返回此页面。','Open the verification link in your email, then return here.'));
    if(pendingNotice)notice(pendingNotice)
-   box.append(primary('我已验证','I Have Verified',()=>run(async()=>{await sdk.reload(user);if(!user.emailVerified){pendingNotice=null;notice(['邮箱尚未验证。','Email has not been verified.'],true);return}if(visible())finish()})),button('重发验证邮件','Resend Verification Email',()=>run(async()=>{pendingNotice=await sendVerify(user);notice(pendingNotice)}),'mkt-secondary'),button('退出登录','Sign Out',()=>run(async()=>{await sdk.signOut(auth);pendingNotice=null;if(visible())go(mode==='first'?'first':'account')}),'mkt-link'),msg);
+   box.append(primary('我已验证','I Have Verified',()=>run(async()=>{await sdk.reload(user);if(user.emailVerified){await user.getIdToken(true);window.GoldyPeriodSync?.refreshUser()}if(!user.emailVerified){pendingNotice=null;notice(['邮箱尚未验证。','Email has not been verified.'],true);return}if(visible())finish()})),button('重发验证邮件','Resend Verification Email',()=>run(async()=>{pendingNotice=await sendVerify(user);notice(pendingNotice)}),'mkt-secondary'),button('退出登录','Sign Out',()=>run(async()=>{await sdk.signOut(auth);pendingNotice=null;if(visible())go(mode==='first'?'first':'account')}),'mkt-link'),msg);
   }else{box.append(n('h3','',t('已登录 Goldy Account','Signed in to Goldy Account')),p(user.email||'',user.email||''),p('邮箱已验证。','Email verified.'),primary('继续使用','Continue',finish),button('退出登录','Sign Out',()=>run(async()=>{await sdk.signOut(auth);pendingNotice=null;if(visible())go(mode==='first'?'first':'account')}),'mkt-secondary'),msg)}
   if(!c.lang)box.querySelectorAll('button,input').forEach(x=>x.disabled=true);
   return;
