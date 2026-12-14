@@ -2,4 +2,24 @@
 
 #periodOnboarding{max-width:520px;margin:0 auto;padding:env(safe-area-inset-top) 12px 0} #periodOnboarding .goldy-onboarding{margin:0;padding:8px 0} #periodOnboarding .goldy-onboard-actions{justify-content:flex-end} #periodOnboarding .goldy-onboard-actions button{min-height:42px}
 
-#importDialog .history input{padding:6px 3px;min-width:0;width:100%;font-size:16px}#importDialog .history td:nth-child(2){width:64px}#importDialog #importAdd,#importDialog #importSave{margin-top:10px;width:100%}#importDialog details{margin:10px 0}#importDialog #importStatus{overflow-wrap:anywhere}
+
+
+/* Import preview: plain history rows, edit only on demand. */
+#importDialog{padding:16px;max-height:85dvh;border-radius:17px}
+#importDialog .close{position:sticky;top:0;z-index:2;background:var(--ga-white,#fff);color:#c54b5a}
+#importDialog .import-list-head,#importDialog .import-list-row{display:grid;grid-template-columns:minmax(0,1fr) 76px 29px;align-items:center;gap:5px;padding:9px 0;border-bottom:1px solid var(--ga-edge,#eee)}
+#importDialog .import-list-head{font-size:13px;color:var(--muted)}
+#importDialog .import-list-head span:nth-child(2){text-align:center}
+#importDialog .import-list-row button{padding:3px 0;min-width:0;min-height:28px;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;font-size:14px;line-height:1.3;color:inherit}
+#importDialog .import-list-row .import-date{text-align:left;white-space:nowrap}
+#importDialog .import-list-row .import-days{text-align:center}
+#importDialog .import-list-row .import-remove{color:#c54b5a;font-size:20px}
+#importDialog .import-row-note{font-size:11px;color:var(--muted);margin:2px 0}
+#importDialog .import-edit-panel{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:7px;padding:8px;background:var(--ga-soft,#fff6f8);border-radius:8px}
+#importDialog .import-edit-panel label{font-size:12px;min-width:0}
+#importDialog .import-edit-panel input{font-size:16px;padding:6px 3px}
+#importDialog .import-edit-done{grid-column:1/-1}
+#importDialog #importAdd,#importDialog #importSave{margin-top:9px;width:100%;padding:9px 10px}
+#importDialog details{margin:8px 0;font-size:12px;color:var(--muted)}
+#importDialog #importStatus{overflow-wrap:anywhere;font-size:13px}
+#importDialog #importInfo{font-size:13px}
