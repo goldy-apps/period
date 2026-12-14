@@ -19,27 +19,44 @@ function history(){let r=sorted(),c=new Map(lengths().map(x=>[x.start,x.n]));let
 function analysis(){let c=lengths().slice(-12),d=sorted().map(x=>({start:x.start,n:duration(x)})).filter(x=>x.n!==null).slice(-12),max=Math.max(40,...c.map(x=>x.n)),p=prediction();function bars(arr,m,check){return arr.length?`<div class="bars">${arr.map(x=>`<div class="barrow"><span>${fmt(x.start)}</span><div class="track"><div class="fill ${check(x.n)?'out':''}" style="width:${x.n/m*100}%"></div></div><span>${x.n} ${tr('天','d')}</span></div>`).join('')}</div>`:`<div class="empty">${tr('记录不足，暂无法绘制趋势。','Not enough records to show a trend.')}</div>`}return `<section class="card hero-card"><h2>${tr('经期分析','Period analysis')}</h2>${stats(false)}</section><section class="card"><h2>${tr('周期长度趋势','Cycle length trend')}</h2>${bars(c,max,outCycle)}<p class="muted">${tr('自设参考范围','Your reference range')}: ${settings.minCycle}–${settings.maxCycle} ${tr('天','days')}</p></section><section class="card"><h2>${tr('经期天数趋势','Period duration trend')}</h2>${bars(d,Math.max(8,...d.map(x=>x.n)),outPeriod)}</section><section class="card"><h2>${tr('周期规律性','Cycle variation')}</h2>${c.length>=2?`<p>${tr('近期最长与最短周期相差','Difference between longest and shortest recent cycle')}: <strong>${Math.max(...c.map(x=>x.n))-Math.min(...c.map(x=>x.n))}</strong> ${tr('天','days')}</p>`:`<p class="muted">${tr('至少两个完整周期才可比较。','At least two completed cycles are needed.')}</p>`}<div class="note">${tr('统计和预测仅用于记录参考，不是医疗诊断。易孕期估计不能作为避孕依据。','Statistics and predictions are for tracking only, not medical diagnosis. Fertile-window estimates must not be used for contraception.')}</div>${p?.irregular?`<p class="muted">${tr('近期周期波动较大，暂不显示易孕期估计。','Recent cycles vary widely, so fertile-window estimates are hidden.')}</p>`:''}</section>`;}
 
 function parsePeriodScreenshot(raw) {
- const rows=[], unparsed=[];let year=null;
+ const rows=[],unparsed=[];let year=null;
  for(const line of String(raw).normalize('NFKC').split(/\r?\n/)){
   const s=line.trim().replace(/[丨|]/g,' ').replace(/[，,]/g,' ');
   const y=s.match(/^\s*(20\d{2}|19\d{2})\s*年?\s*$/);
   if(y){year=Number(y[1]);continue}
   const explicit=s.match(/^\s*((?:19|20)\d{2})[-/.年]\s*(\d{1,2})[-/.月]\s*(\d{1,2})日?\s+(\d{1,2})(?=\s|$)/);
-  const short=s.match(/^\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2})(?=\s|$)/) || s.match(/^\s*(\d{1,2})[/-](\d{1,2})\s+(\d{1,2})(?=\s|$)/);
-  let yy,m,d,days;if(explicit){[,yy,m,d,days]=explicit;year=Number(yy)}else if(short&&year){yy=year;[,m,d,days]=short}else {if(short||/\d{1,2}\s*月\s*\d{1,2}/.test(s))unparsed.push(s);continue}
+  const short=s.match(/^\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2})(?=\s|$)/)||s.match(/^\s*(\d{1,2})[/-](\d{1,2})\s+(\d{1,2})(?=\s|$)/);
+  let yy,m,d,days,match;if(explicit){[,yy,m,d,days]=explicit;year=Number(yy);match=explicit}else if(short&&year){yy=year;[,m,d,days]=short;match=short}else{if(short||/\d{1,2}\s*月\s*\d{1,2}/.test(s))unparsed.push(s);continue}
   const start=String(yy)+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
   const t=Date.parse(start+'T00:00:00Z'),count=Number(days);
   if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==start||count<1||count>60){unparsed.push(s);continue}
-  rows.push({start,days:count});
+  const cycle=Number(s.slice(match[0].length).trim().match(/^(\d{1,3})(?=\s|$)/)?.[1])||null;
+  rows.push({start,days:count,cycle:cycle&&cycle<=365?cycle:null});
  }
+ const chron=rows.slice().sort((a,b)=>a.start.localeCompare(b.start)),D=86400000;
+ const day=s=>Date.parse(s+'T00:00:00Z')/D;
+ const proposals=[];
+ for(let i=1;i<chron.length-1;i++){
+  const prev=chron[i-1],r=chron[i],next=chron[i+1];
+  if(!prev.cycle||!r.cycle)continue;
+  const a=day(prev.start)+prev.cycle,b=day(next.start)-r.cycle,original=day(r.start);
+  if(a===b&&a!==original&&Math.abs(a-original)<=3&&a>day(prev.start)&&a<day(next.start))proposals.push({r,proposed:new Date(a*D).toISOString().slice(0,10)});
+ }
+ for(const {r,proposed} of proposals){r.originalStart=r.start;r.start=proposed}
  return {rows,unparsed}
 }
 let importRows=[],importBusy=false,importLib=null,importNotes=[];
 const importDialog=$('#importDialog');
 function importMessage(s){$('#importStatus').textContent=s}
+function importCycleWarnings(){
+ const chron=importRows.filter(r=>valid(r.start)).slice().sort((a,b)=>a.start.localeCompare(b.start));
+ const warnings=[];
+ for(let i=0;i<chron.length-1;i++){const r=chron[i],n=diff(chron[i+1].start,r.start);if(r.cycle&&r.cycle!==n)warnings.push(r.start+': '+r.cycle+' ≠ '+n)}
+ return warnings;
+}
 function importReview(){
  const host=$('#importReview');
- host.innerHTML=importRows.length?'<table class="history"><thead><tr><th>'+tr('开始日期','Start date')+'</th><th>'+tr('经期天数','Period days')+'</th><th>'+tr('移除','Remove')+'</th></tr></thead><tbody>'+importRows.map((r,i)=>'<tr><td><input type="date" data-import-start="'+i+'" value="'+esc(r.start)+'" aria-label="'+tr('开始日期','Start date')+'"></td><td><input type="number" min="1" max="60" data-import-days="'+i+'" value="'+esc(r.days??'')+'" aria-label="'+tr('经期天数','Period days')+'"></td><td><button type="button" class="danger" data-import-remove="'+i+'" aria-label="'+tr('移除','Remove')+'">−</button></td></tr>').join('')+'</tbody></table>':'';
+ host.innerHTML=importRows.length?'<table class="history"><thead><tr><th>'+tr('开始日期','Start date')+'</th><th>'+tr('经期天数','Period days')+'</th><th>'+tr('移除','Remove')+'</th></tr></thead><tbody>'+importRows.map((r,i)=>'<tr><td><input type="date" data-import-start="'+i+'" value="'+esc(r.start)+'" aria-label="'+tr('开始日期','Start date')+'">'+(r.originalStart?'<small class="error">'+tr('原识别：','OCR: ')+esc(r.originalStart)+' · '+tr('周期校正，请核对','Cycle-adjusted; review')+'</small>':'')+'</td><td><input type="number" min="1" max="60" data-import-days="'+i+'" value="'+esc(r.days??'')+'" aria-label="'+tr('经期天数','Period days')+'"></td><td><button type="button" class="danger" data-import-remove="'+i+'" aria-label="'+tr('移除','Remove')+'">−</button></td></tr>').join('')+'</tbody></table>':'';
  $('#importSave').disabled=importBusy||!importRows.length;
 }
 function openImport(){
@@ -86,6 +103,7 @@ $('#importReview').addEventListener('input',e=>{const a=e.target.dataset.importS
 $('#importReview').addEventListener('click',e=>{const b=e.target.closest('[data-import-remove]');if(b){importRows.splice(Number(b.dataset.importRemove),1);importReview()}});
 $('#importSave').addEventListener('click',()=>{
  if(importBusy||!importRows.length)return;
+ const warnings=importCycleWarnings();if(warnings.length&&!confirm(tr('部分截图周期天数与日期间隔不一致，请确认日期无误后继续：','Some screenshot cycle lengths disagree with the dates. Continue only after checking: ')+'\n'+warnings.join('\n')))return;
  const next=records.slice();let added=0,duplicates=0;
  for(const r of importRows){
   const s=r.start,days=r.days,ongoing=days===null&&r.backup&&!r.backup.end;
