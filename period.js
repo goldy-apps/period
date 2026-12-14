@@ -20,30 +20,37 @@ function analysis(){let c=lengths().slice(-12),d=sorted().map(x=>({start:x.start
 
 function parsePeriodScreenshot(raw) {
  const rows=[],unparsed=[];let year=null;
- for(const line of String(raw).normalize('NFKC').split(/\r?\n/)){
-  const s=line.trim().replace(/[丨|]/g,' ').replace(/[，,]/g,' ');
-  const y=s.match(/^\s*(20\d{2}|19\d{2})\s*年?\s*$/);
-  if(y){year=Number(y[1]);continue}
-  const explicit=s.match(/^\s*((?:19|20)\d{2})[-/.年]\s*(\d{1,2})[-/.月]\s*(\d{1,2})日?\s+(\d{1,2})(?=\s|$)/);
-  const short=s.match(/^\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2})(?=\s|$)/)||s.match(/^\s*(\d{1,2})[/-](\d{1,2})\s+(\d{1,2})(?=\s|$)/);
-  let yy,m,d,days,match;if(explicit){[,yy,m,d,days]=explicit;year=Number(yy);match=explicit}else if(short&&year){yy=year;[,m,d,days]=short;match=short}else{if(short||/\d{1,2}\s*月\s*\d{1,2}/.test(s))unparsed.push(s);continue}
-  const start=String(yy)+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
-  const t=Date.parse(start+'T00:00:00Z'),count=Number(days);
-  if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==start||count<1||count>60){unparsed.push(s);continue}
-  const cycle=Number(s.slice(match[0].length).trim().match(/^(\d{1,3})(?=\s|$)/)?.[1])||null;
-  rows.push({start,days:count,cycle:cycle&&cycle<=365?cycle:null});
+ const norm=s=>String(s).normalize('NFKC').replace(/[丨|，,]/g,' ').replace(/[曰目囗口]/g,'日').replace(/[−–—]/g,'-').replace(/\s+/g,' ').trim();
+ const validDate=s=>{const t=Date.parse(s+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===s};
+ const lines=String(raw).split(/\r?\n/).map(norm).filter(Boolean);
+ for(let i=0;i<lines.length;i++){
+  let s=lines[i];
+  const y=s.match(/^(19\d{2}|20\d{2})\s*年?$/);if(y){year=Number(y[1]);continue}
+  // Accept OCR variants of the date delimiters; keep source dates unchanged.
+  const explicit=s.match(/^((?:19|20)\d{2})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?\s*/);
+  const short=s.match(/^(\d{1,2})\s*[月/-]\s*(\d{1,2})\s*(?:日|号)\s*/)||s.match(/^(\d{1,2})\s*[/-]\s*(\d{1,2})(?=\s|$)\s*/)||s.match(/^(\d{1,2})\s*月\s*(\d{1,2})(?=\s|$)\s*/);
+  let yy,m,d,match;if(explicit){[,yy,m,d]=explicit;year=Number(yy);match=explicit}else if(short&&year){yy=year;[,m,d]=short;match=short}else{if(short||/\d{1,2}\s*月\s*\d{1,2}/.test(s))unparsed.push(s);continue}
+  let tail=s.slice(match[0].length).trim();
+  // Some OCR layouts put the two numeric cells on separate text lines.
+  if(!tail&&/^\d{1,2}(?:\s+\d{1,3})?$/.test(lines[i+1]||''))tail=lines[++i];
+  if(/^\d{1,2}$/.test(tail)&&/^\d{1,3}$/.test(lines[i+1]||'')&&!/^(19|20)\d{2}$/.test(lines[i+1]))tail+=' '+lines[++i];
+  const nums=tail.match(/^(\d{1,2})(?=\s|$)(?:\s+(\d{1,3})(?=\s|$))?/);
+  const start=String(yy)+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'),days=Number(nums?.[1]),cycle=Number(nums?.[2])||null;
+  if(!validDate(start)||!Number.isInteger(days)||days<1||days>60){unparsed.push(s);continue}
+  rows.push({start,days,cycle:cycle&&cycle<=365?cycle:null});
  }
- const chron=rows.slice().sort((a,b)=>a.start.localeCompare(b.start)),D=86400000;
- const day=s=>Date.parse(s+'T00:00:00Z')/D;
- const proposals=[];
- for(let i=1;i<chron.length-1;i++){
-  const prev=chron[i-1],r=chron[i],next=chron[i+1];
-  if(!prev.cycle||!r.cycle)continue;
-  const a=day(prev.start)+prev.cycle,b=day(next.start)-r.cycle,original=day(r.start);
-  if(a===b&&a!==original&&Math.abs(a-original)<=3&&a>day(prev.start)&&a<day(next.start))proposals.push({r,proposed:new Date(a*D).toISOString().slice(0,10)});
- }
- for(const {r,proposed} of proposals){r.originalStart=r.start;r.start=proposed}
- return {rows,unparsed}
+ return {rows,unparsed};
+}
+function mergePeriodPasses(passes){
+ const byDate=new Map(),notes=[];
+ for(const p of passes){notes.push(...p.unparsed);for(const row of p.rows){
+  const old=byDate.get(row.start);
+  if(!old){byDate.set(row.start,{...row});continue}
+  if(old.days!==row.days){old.uncertain=true;continue}
+  if(!old.cycle&&row.cycle)old.cycle=row.cycle;
+ }}
+ const rows=[...byDate.values()].sort((a,b)=>b.start.localeCompare(a.start));
+ return {rows,unparsed:notes};
 }
 let importRows=[],importBusy=false,importLib=null,importNotes=[];
 const importDialog=$('#importDialog');
@@ -55,14 +62,55 @@ function importCycleWarnings(){
  return warnings;
 }
 function importReview(){
- const host=$('#importReview');
- host.innerHTML=importRows.length?'<table class="history"><thead><tr><th>'+tr('开始日期','Start date')+'</th><th>'+tr('经期天数','Period days')+'</th><th>'+tr('移除','Remove')+'</th></tr></thead><tbody>'+importRows.map((r,i)=>'<tr><td><input type="date" data-import-start="'+i+'" value="'+esc(r.start)+'" aria-label="'+tr('开始日期','Start date')+'">'+(r.originalStart?'<small class="error">'+tr('原识别：','OCR: ')+esc(r.originalStart)+' · '+tr('周期校正，请核对','Cycle-adjusted; review')+'</small>':'')+'</td><td><input type="number" min="1" max="60" data-import-days="'+i+'" value="'+esc(r.days??'')+'" aria-label="'+tr('经期天数','Period days')+'"></td><td><button type="button" class="danger" data-import-remove="'+i+'" aria-label="'+tr('移除','Remove')+'">−</button></td></tr>').join('')+'</tbody></table>':'';
- $('#importSave').disabled=importBusy||!importRows.length;
+ const host=$('#importReview'), has=importRows.length>0;
+ const fmtFull=s=>valid(s)?(lang==='zh'?s.slice(0,4)+'年'+Number(s.slice(5,7))+'月'+Number(s.slice(8,10))+'日':s):tr('选择日期','Choose date');
+ host.innerHTML=has?'<div class="import-list-head"><span>'+tr('开始日期','Start date')+'</span><span>'+tr('经期天数','Days')+'</span><span></span></div>'+importRows.map((r,i)=>'<div class="import-list-row"><button type="button" class="import-date" data-import-edit="'+i+'">'+esc(fmtFull(r.start))+'</button><button type="button" class="import-days" data-import-edit="'+i+'">'+esc(r.days??'—')+'</button><button type="button" class="import-remove" data-import-remove="'+i+'" aria-label="'+tr('移除','Remove')+'">−</button></div>'+ (r.uncertain?'<p class="import-row-note">'+tr('不同识别结果的天数不一致，可点此行修改。','OCR passes disagree on duration. Tap the row to edit.')+'</p>':'')).join(''):'';
+ $('#importSave').disabled=importBusy||!has;
+ $('#importAdd').disabled=importBusy;
+}
+function editImportRow(i){
+ const r=importRows[i];if(!r)return;
+ const editor=document.createElement('div');editor.className='import-edit-panel';
+ editor.innerHTML='<label>'+tr('开始日期','Start date')+'<input type="date" class="import-edit-date" value="'+esc(r.start)+'"></label><label>'+tr('经期天数','Period days')+'<input type="number" inputmode="numeric" min="1" max="60" class="import-edit-days" value="'+esc(r.days??'')+'"></label><button type="button" class="secondary import-edit-done">'+tr('完成','Done')+'</button>';
+ const row=$('#importReview').querySelector('[data-import-edit="'+i+'"]').closest('.import-list-row');
+ $('#importReview').querySelector('.import-edit-panel')?.remove();row.after(editor);
+ editor.querySelector('.import-edit-done').onclick=()=>{const s=editor.querySelector('.import-edit-date').value,d=Number(editor.querySelector('.import-edit-days').value);if(!valid(s)||!Number.isInteger(d)||d<1||d>60){importMessage(tr('请输入有效日期和经期天数。','Enter a valid date and duration.'));return}r.start=s;r.days=d;r.uncertain=false;importReview()};
+}
+async function scanPeriodImage(worker,file){
+ const passes=[],texts=[];
+ async function run(input,mode){
+  await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});
+  const result=await worker.recognize(input,{}, {text:true,blocks:true});
+  const raw=result.data.text||'';texts.push(raw);passes.push(parsePeriodScreenshot(raw));
+  // Reconstruct lines from OCR word bounding boxes, independent of text column order.
+  const words=(result.data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).flatMap(l=>l.words||[]))).filter(w=>w.bbox&&w.text);
+  if(words.length){
+   const lines=[];
+   for(const w of words.sort((a,b)=>((a.bbox.y0+a.bbox.y1)-(b.bbox.y0+b.bbox.y1)))){
+    const cy=(w.bbox.y0+w.bbox.y1)/2,ht=w.bbox.y1-w.bbox.y0;
+    let line=lines.find(x=>Math.abs(x.y-cy)<Math.max(6,Math.min(x.h,ht)*0.55));
+    if(!line){line={y:cy,h:ht,words:[]};lines.push(line)}line.words.push(w);
+   }
+   const rebuilt=lines.sort((a,b)=>a.y-b.y).map(l=>l.words.sort((a,b)=>a.bbox.x0-b.bbox.x0).map(w=>w.text).join(' ')).join('\n').replace(/(\d)\s+(?=\d\s*月)/g,'$1').replace(/(\d)\s+(?=\d\s*日)/g,'$1');
+   passes.push(parsePeriodScreenshot(rebuilt));
+  }
+ }
+ await run(file,6);
+ // Re-run independently in automatic layout mode and with a high-contrast enlarged table crop.
+ try{await run(file,3)}catch{}
+ try{
+  const bmp=await createImageBitmap(file),canvas=document.createElement('canvas');
+  const x=Math.round(bmp.width*.035),y=Math.round(bmp.height*.24),w=Math.round(bmp.width*.94),hh=bmp.height-y;
+  const scale=Math.min(2,2000/w);canvas.width=Math.round(w*scale);canvas.height=Math.round(hh*scale);
+  const ctx=canvas.getContext('2d');ctx.filter='grayscale(1) contrast(1.65)';ctx.drawImage(bmp,x,y,w,hh,0,0,canvas.width,canvas.height);bmp.close?.();
+  await run(canvas,6);
+ }catch{}
+ return {...mergePeriodPasses(passes),raw:texts[0]||''};
 }
 function openImport(){
  importRows=[];importNotes=[];$('#importFiles').value='';$('#importText').value='';
  $('#importTitle').textContent=tr('导入私人记录','Import private records');
- $('#importInfo').textContent=tr('选择经期分析截图（可多张）或原来导出的 JSON 文件。截图在设备浏览器内识别；首次需要联网下载识别组件，不上传照片。识别后请核对日期和经期天数。','Choose period-history screenshots (multiple allowed) or a previously exported JSON file. OCR runs on this device; the first use downloads the engine, not your photos. Review dates and duration.');
+ $('#importInfo').textContent=tr('选择经期分析截图（可多张）或原来导出的 JSON 文件。截图在设备浏览器内识别；首次需要联网下载识别组件，不上传照片。识别后即可导入，点单条记录可修改。','Choose period-history screenshots (multiple allowed) or a previously exported JSON file. OCR runs on this device; the first use downloads the engine, not your photos. Import the recognized records; tap any row to edit.');
  $('#importFileLabel').textContent=tr('选择截图或备份文件','Choose screenshots or backup');
  $('#importTextLabel').textContent=tr('识别文字／手动粘贴（含年份）','OCR text / paste text (include years)');
  $('#importParse').textContent=tr('解析文字','Parse text');
@@ -90,20 +138,21 @@ $('#importFiles').addEventListener('change',async e=>{
     if(!file.type.startsWith('image/')&&!/\.(png|jpe?g|webp)$/i.test(file.name))throw Error('format');
     importMessage(tr('正在加载/识别截图…','Loading / recognizing screenshot…'));
     if(!worker){const lib=await getOCR();worker=await lib.createWorker(['chi_sim','eng'],1,{logger:m=>{if(importDialog.open)importMessage(tr('正在识别… ','Recognizing… ')+(Number.isFinite(m.progress)?Math.round(m.progress*100)+'%':'') )}});await worker.setParameters({tessedit_pageseg_mode:6,preserve_interword_spaces:'1'})}
-    const result=await worker.recognize(file),raw=result.data.text||'';
-    $('#importText').value+=($('#importText').value?'\n':'')+raw;
-    if(!applyText(raw))failed++;
+    const result=await scanPeriodImage(worker,file);
+    $('#importText').value+=($('#importText').value?'\n':'')+result.raw;
+    importRows=mergePeriodPasses([{rows:importRows,unparsed:[]},result]).rows;
+    importNotes.push(...result.unparsed);if(!result.rows.length)failed++;
    }
   }catch(err){failed++;if(worker){try{await worker.terminate()}catch{}worker=null}}
- }}finally{if(worker)try{await worker.terminate()}catch{}importBusy=false;$('#importFiles').disabled=$('#importParse').disabled=$('#importAdd').disabled=false;$('#importFiles').value='';importReview();importMessage(tr('待核对：','Review: ')+importRows.length+tr(' 条。未识别/读取失败：',' rows. Unread or failed: ')+failed+tr(' 个文件；未解析行：',' files; unparsed rows: ')+importNotes.length+tr('。可修改识别文字或手动补充。',' . Edit OCR text or add missing rows manually.'))}
+ }}finally{if(worker)try{await worker.terminate()}catch{}importBusy=false;$('#importFiles').disabled=$('#importParse').disabled=$('#importAdd').disabled=false;$('#importFiles').value='';importReview();importMessage(tr('已识别 ','Recognized ')+importRows.length+tr(' 条记录',' records')+(failed?tr('；部分图片未识别成功，可再次选择。','; some images could not be read. You may select them again.'):tr('，可直接确认导入。','; ready to import.')))}
 });
 $('#importParse').addEventListener('click',()=>{if(importBusy)return;const p=parsePeriodScreenshot($('#importText').value);importRows=p.rows;importNotes=p.unparsed;importReview();importMessage(tr('已解析 ','Parsed ')+p.rows.length+tr(' 条，未解析 ',' rows; unparsed ')+p.unparsed.length+tr(' 行。',' rows.'))});
-$('#importAdd').addEventListener('click',()=>{importRows.push({start:'',days:3});importReview()});
+$('#importAdd').addEventListener('click',()=>{importRows.push({start:'',days:3});importReview();editImportRow(importRows.length-1)});
 $('#importReview').addEventListener('input',e=>{const a=e.target.dataset.importStart,b=e.target.dataset.importDays;if(a!==undefined)importRows[Number(a)].start=e.target.value;if(b!==undefined)importRows[Number(b)].days=e.target.value===''?null:Number(e.target.value)});
-$('#importReview').addEventListener('click',e=>{const b=e.target.closest('[data-import-remove]');if(b){importRows.splice(Number(b.dataset.importRemove),1);importReview()}});
+$('#importReview').addEventListener('click',e=>{const b=e.target.closest('[data-import-remove]');if(b){importRows.splice(Number(b.dataset.importRemove),1);importReview();return}const ebtn=e.target.closest('[data-import-edit]');if(ebtn)editImportRow(Number(ebtn.dataset.importEdit))});
 $('#importSave').addEventListener('click',()=>{
  if(importBusy||!importRows.length)return;
- const warnings=importCycleWarnings();if(warnings.length&&!confirm(tr('部分截图周期天数与日期间隔不一致，请确认日期无误后继续：','Some screenshot cycle lengths disagree with the dates. Continue only after checking: ')+'\n'+warnings.join('\n')))return;
+ // Cycle lengths from screenshot are not a validation blocker; preserve the actual recognized dates.
  const next=records.slice();let added=0,duplicates=0;
  for(const r of importRows){
   const s=r.start,days=r.days,ongoing=days===null&&r.backup&&!r.backup.end;
@@ -122,7 +171,7 @@ $('#importSave').addEventListener('click',()=>{
 importDialog.addEventListener('cancel',e=>{if(importBusy)e.preventDefault()});
 importDialog.querySelector('.close').addEventListener('click',e=>{if(!importBusy)importDialog.close()});
 
-function me(){return `<section class="card hero-card"><div class="profile"><div class="avatar">G</div><div><h2 style="margin:0">Goldy Magic Period</h2><small>${tr('本机私人记录','Private device records')}</small></div></div></section><section class="card"><h2>${tr('经期记录','Period records')}</h2>${stats(true)}<button class="link" data-tab="records">${tr('查看更多 ›','View all ›')}</button></section><section class="card"><h2>${tr('设置','Settings')}</h2><div class="settings-line"><span>${tr('经期设置','Period settings')}</span><button class="link" data-action="settings">${tr('修改 ›','Edit ›')}</button></div><div class="settings-line"><span>${tr('导出私人记录','Export private records')}</span><button class="link" data-action="export">${tr('导出 ›','Export ›')}</button></div><div class="settings-line"><span>${tr('导入私人记录','Import private records')}</span><button class="link" data-action="import">${tr('导入 ›','Import ›')}</button></div><div class="settings-line"><span>${tr('数据保存','Data storage')}</span><span class="badge-local">${tr('仅本机','Local only')}</span></div><p class="muted">${tr('当前版本未接入账号、云同步或推送。清除浏览器数据可能丢失记录，请定期导出。','This version has no account, cloud sync or push notifications. Clearing browser data may erase records; export a backup regularly.')}</p></section><p class="muted" style="text-align:center">${tr('版本 · 20261214-2037','Version · 20261214-2037')}</p>`;}
+function me(){return `<section class="card hero-card"><div class="profile"><div class="avatar">G</div><div><h2 style="margin:0">Goldy Magic Period</h2><small>${tr('本机私人记录','Private device records')}</small></div></div></section><section class="card"><h2>${tr('经期记录','Period records')}</h2>${stats(true)}<button class="link" data-tab="records">${tr('查看更多 ›','View all ›')}</button></section><section class="card"><h2>${tr('设置','Settings')}</h2><div class="settings-line"><span>${tr('经期设置','Period settings')}</span><button class="link" data-action="settings">${tr('修改 ›','Edit ›')}</button></div><div class="settings-line"><span>${tr('导出私人记录','Export private records')}</span><button class="link" data-action="export">${tr('导出 ›','Export ›')}</button></div><div class="settings-line"><span>${tr('导入私人记录','Import private records')}</span><button class="link" data-action="import">${tr('导入 ›','Import ›')}</button></div><div class="settings-line"><span>${tr('数据保存','Data storage')}</span><span class="badge-local">${tr('仅本机','Local only')}</span></div><p class="muted">${tr('当前版本未接入账号、云同步或推送。清除浏览器数据可能丢失记录，请定期导出。','This version has no account, cloud sync or push notifications. Clearing browser data may erase records; export a backup regularly.')}</p></section><p class="muted" style="text-align:center">${tr('版本 · 20261214-2058','Version · 20261214-2058')}</p>`;}
 const title=()=>({home:tr('首页','Home'),records:tr('经期记录','Records'),analysis:tr('经期分析','Analysis'),me:tr('我的','Me')})[tab];
 function render(){document.documentElement.lang=lang==='zh'?'zh-Hans':'en';let st=status();root.innerHTML=`<header><div data-goldy-header-anchor></div></header>${tab==='home'?'':`<div class="wrap"><h1>${title()}</h1><p class="muted">${tr('了解自己的节奏','Understand your rhythm')}</p></div>`}<div id="storageWarning" ${storageOk?'hidden':''}>${tr('本机存储不可用，记录可能无法保存。','Device storage is unavailable; records may not persist.')}</div><main class="wrap">${({home,records:history,analysis,me})[tab]()}</main><nav class="nav" aria-label="Navigation">${Object.keys(icons).map(k=>`<button class="tab ${tab===k?'active':''}" data-tab="${k}" aria-current="${tab===k?'page':'false'}"><svg viewBox="0 0 24 24" aria-hidden="true">${icons[k]}</svg>${({home:tr('首页','Home'),records:tr('记录','Records'),analysis:tr('分析','Analysis'),me:tr('我的','Me')})[k]}</button>`).join('')}</nav>`;
 window.GoldyOnboarding?.refresh();
