@@ -1,5 +1,13 @@
 # Goldy Apps｜通用规则本与验收本
 
+## GA-SINGLE-SOURCE｜取消通用代码本，直接引用已验收母版（2026-12-16 用户最新确认，强制）
+- 从本次起只维护一份正式通用规则依据：[主站 Goldy Apps 通用规则本](https://github.com/goldy-apps/goldy-apps.github.io/blob/main/GOLDY-APPS-COMMON-RULES.md)。各仓库的规则文档以此最新版本为准；取消独立《通用代码本》、双本同步及另建参考源码副本的要求，不再创建、读取、复制或依照旧代码本开发。本条覆盖所有与之冲突的旧双本、备份、固定候选及源码索引要求。
+- 规则本只登记用户确认的规则、实际母版应用、正式运行页面/组件入口、允许变化的应用参数、适用范围及真实验收状态。引用前打开母版正式运行页面并核对其当前实际加载的资源及功能，确认是已发布、已验收的版本；禁止以历史快照、备用源码、旧规则内的固定提交或候选代码代替母版实际运行实现，禁止复制或重写公共代码。Git 历史保留作恢复，不是开发依据。
+- GA-HEADER、GA-NAV、GA-FIRST、GA-REGISTER、GA-ACCOUNT、GA-SHARE、GA-INSTALL 等本次已经由用户指定以金耀魔法英语正式运行效果为母版。实际页面：https://goldy-apps.github.io/english/ ，源码入口：https://github.com/goldy-apps/english/blob/main/index.html 。现有公共运行入口：https://goldy-apps.github.io/english/shared/chrome/current/goldy-loader.js ，依赖清单：https://goldy-apps.github.io/english/shared/chrome/current/manifest.json ，正式接入规则：https://github.com/goldy-apps/english/blob/main/shared/chrome/current/INTEGRATION.md 。接入前必须核对英语页面实际资源与加载器解析的资源是否一致；若不同，不得凭清单、旧代码或推测声称一致，先定位差异并报告，按授权修正引用方或提出必要的统一入口方案。其他模块仍遵循各自已确认的正式母版，不擅自变更归属。
+- 母版正常则只修引用方。遵守 GA-MASTER-PROTECT：先核对母版实际运行，再查引用路径、参数、依赖、加载顺序、缓存、CSS/DOM 污染；只修有问题的层级。未明确授权不得改变母版代码、设计、功能或其他应用。实际对照验收，不把源码检查当成真机验收。
+- 取消的是开发用代码本及复制副本制度，不是正式运行所需的 CSS、JS、组件、素材、依赖清单或 Git 历史。正在被任何应用加载的历史命名路径仍属于运行依赖，未经完整依赖核验及单独迁移验收不得删除；本次仅清理独立文档，不改运行资源、应用业务、数据或安装身份。
+
+
 ## 1. 管理与范围
 - **最新确认优先与规则同步：** 规则本必须随用户最后明确确认的要求及时更新；如最后明确确认与现行规则本或旧确认冲突，以最后明确确认为准、为主，并在本轮开发中同步更正冲突条款、归档旧规则；未被明确改变的有效规则继续执行。讨论或未确认预览不作为定稿。
 - 开发前必读本通用本、各应用最新版专属规则及最近开发记录；核实最新 main、完整 Commit SHA 与拟改文件 Git blob。只改明确确认内容及必要关联同步；未确认的业务、布局、数据、后端、图标、存储键与安装身份保持原样。用户最新确认优先；旧冲突规定归档。不得伪造测试、功能或状态。
